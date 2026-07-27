@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cricket Umpire AI — Live Scorer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+:root{
+  --pitch-green: #0B3D2E;
+  --pitch-green-dark: #072A20;
+  --floodlight: #F5F3EA;
+  --ball-red: #A3261B;
+  --gold: #D4A72C;
+  --charcoal: #171B18;
+  --led-amber: #FFB627;
+  --panel: #10221C;
+  --panel-line: rgba(212,167,44,0.18);
+}
+
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background: radial-gradient(ellipse at top, #0e3a2c 0%, var(--pitch-green-dark) 55%, #051810 100%);
+  color: var(--floodlight);
+  font-family: 'Inter', sans-serif;
+  min-height:100vh;
+  padding: 24px 16px 60px;
+}
+
+.wrap{ max-width: 720px; margin: 0 auto; }
+
+.masthead{
+  display:flex; align-items:baseline; justify-content:space-between;
+  border-bottom: 1px solid var(--panel-line);
+  padding-bottom: 10px; margin-bottom: 18px;
+}
+.masthead h1{
+  font-family:'Teko', sans-serif; font-weight:700; letter-spacing:0.5px;
+  font-size: 34px; margin:0; color: var(--floodlight);
+}
+.masthead h1 span{ color: var(--gold); }
+.masthead .tag{ font-size:11px; letter-spacing: 2px; text-transform:uppercase; color:#9fb8ab; }
+
+.scoreboard{
+  background: linear-gradient(180deg, var(--panel) 0%, #0a1e17 100%);
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 0 40px rgba(212,167,44,0.05) inset;
+}
+.team-row{ display:flex; align-items:center; justify-content:space-between; }
+.team-name{ font-family:'Teko'; font-size:26px; letter-spacing:1px; color:#dfe8e2; }
+.score-led{
+  font-family:'JetBrains Mono'; font-weight:700; font-size:48px;
+  color: var(--led-amber); text-shadow: 0 0 12px rgba(255,182,39,0.55);
+  line-height:1;
+}
+.overs-line{ font-size:13px; color:#9fb8ab; margin-top:4px; }
+.crr-req{
+  display:flex; gap:18px; margin-top:14px; padding-top:12px;
+  border-top: 1px dashed var(--panel-line);
+}
+.stat-chip{ flex:1; text-align:center; }
+.stat-chip .val{ font-family:'JetBrains Mono'; font-size:20px; font-weight:700; color:var(--floodlight); }
+.stat-chip .lbl{ font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:#8fa89c; margin-top:2px; }
+
+.players{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; margin-bottom:16px; }
+@media (max-width:640px){ .players{ grid-template-columns: 1fr; } }
+.card{
+  background: var(--panel); border:1px solid var(--panel-line); border-radius:10px;
+  padding:14px 16px;
+}
+.card h3{
+  margin:0 0 8px; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold);
+}
+.player-name-input, .team-name-input{
+  width:100%; background:transparent; border:none; border-bottom:1px solid var(--panel-line);
+  color:var(--floodlight); font-family:'Inter'; font-weight:600; font-size:15px; padding:4px 0; margin-bottom:8px;
+}
+.player-name-input:focus, .team-name-input:focus{ outline:none; border-bottom-color: var(--gold); }
+.row-mini{ display:flex; gap:10px; }
+.mini-stat{ flex:1; }
+.mini-stat .v{ font-family:'JetBrains Mono'; font-size:18px; font-weight:700; }
+.mini-stat .l{ font-size:10px; color:#8fa89c; letter-spacing:1px; }
+.edit-num{
+  width:100%; background:transparent; border:none; border-bottom:1px dotted var(--panel-line);
+  color:var(--floodlight); font-family:'JetBrains Mono'; font-size:18px; font-weight:700; padding:0 0 2px;
+}
+.edit-num:focus{ outline:none; border-bottom-color:var(--gold); }
+.strike-badge{
+  display:inline-block; font-size:9px; background:var(--ball-red); color:#fff; padding:2px 6px;
+  border-radius:3px; letter-spacing:1px; margin-left:6px; vertical-align:middle;
+}
+
+.controls{
+  background: var(--panel); border:1px solid var(--panel-line); border-radius:10px;
+  padding:16px; margin-bottom:16px;
+}
+.controls h3{ margin:0 0 10px; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold);}
+.run-grid{ display:grid; grid-template-columns: repeat(4,1fr); gap:8px; margin-bottom:10px; }
+button.run-btn{
+  background:#153429; border:1px solid var(--panel-line); color:var(--floodlight);
+  font-family:'JetBrains Mono'; font-weight:700; font-size:17px; padding:10px 0; border-radius:8px;
+  cursor:pointer; transition: all .15s ease;
+}
+button.run-btn:hover{ background:var(--gold); color:var(--charcoal); border-color:var(--gold); }
+button.run-btn.six{ color:var(--gold); }
+button.run-btn.four{ color:#7fd6a8; }
+
+.extras-row{ display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-bottom:10px; }
+button.extra-btn{
+  background:#0e241c; border:1px dashed var(--panel-line); color:#a9c4b8;
+  font-size:12px; font-weight:600; padding:8px 0; border-radius:8px; cursor:pointer;
+}
+button.extra-btn:hover{ border-color:var(--gold); color:var(--gold); }
+
+.decision-row{ display:grid; grid-template-columns: repeat(3,1fr); gap:8px; }
+button.decision-btn{
+  font-family:'Teko'; font-size:17px; letter-spacing:0.5px; font-weight:600;
+  padding:11px 0; border-radius:8px; cursor:pointer; border:1px solid transparent;
+  background: var(--ball-red); color:#fff;
+}
+button.decision-btn.secondary{ background: transparent; border-color: var(--panel-line); color:#dfe8e2; }
+button.decision-btn:hover{ filter:brightness(1.12); }
+
+.util-row{ display:flex; gap:8px; margin-top:10px; }
+button.util-btn{
+  flex:1; background:transparent; border:1px solid var(--panel-line); color:#9fb8ab;
+  padding:8px; border-radius:8px; font-size:12px; cursor:pointer;
+}
+button.util-btn:hover{ color:var(--floodlight); border-color:var(--gold); }
+
+.replay-overlay{
+  position:fixed; inset:0; background:rgba(2,10,7,0.88); display:none;
+  align-items:center; justify-content:center; z-index:50; flex-direction:column;
+  backdrop-filter: blur(3px);
+}
+.replay-overlay.show{ display:flex; }
+.replay-card{
+  text-align:center; border:2px solid var(--gold); border-radius:14px; padding:34px 46px;
+  background: linear-gradient(180deg,#12281f,#0a1a13);
+  animation: pop .25s ease;
+}
+@keyframes pop{ from{ transform:scale(0.85); opacity:0;} to{ transform:scale(1); opacity:1;} }
+.replay-card .verdict{ font-family:'Teko'; font-size:52px; letter-spacing:1px; color:var(--gold); }
+.replay-card .sub{ font-size:12px; color:#9fb8ab; letter-spacing:2px; text-transform:uppercase; margin-top:4px;}
+.replay-card button{
+  margin-top:18px; background:var(--gold); border:none; color:var(--charcoal); font-weight:700;
+  padding:9px 22px; border-radius:8px; cursor:pointer; font-size:13px;
+}
+
+.camera-panel{
+  position:relative; width:100%; aspect-ratio: 9/12; max-height:480px;
+  background:#000; border-radius:12px; overflow:hidden; margin-bottom:10px;
+  border:1px solid var(--panel-line);
+}
+.camera-panel video{ width:100%; height:100%; object-fit:cover; display:block; }
+.camera-placeholder{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:#5c7568; font-size:13px; letter-spacing:1px; background:#0a1a13;
+}
+.camera-placeholder.hide{ display:none; }
+.camera-overlay{
+  position:absolute; left:0; right:0; bottom:0; padding:10px 12px;
+  background:linear-gradient(0deg, rgba(0,0,0,0.75), rgba(0,0,0,0));
+  pointer-events:none;
+}
+.cam-score{ font-family:'JetBrains Mono'; font-weight:700; font-size:18px; color:var(--led-amber); text-shadow:0 0 8px rgba(255,182,39,0.5); }
+.cam-overs{ font-size:12px; color:#dfe8e2; margin-left:4px; }
+.cam-batsman{ font-size:12px; color:#e8f0ea; margin-top:2px; }
+.cam-controls{ display:flex; gap:8px; margin-bottom:16px; }
+
+.rec-bar{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  background: var(--panel); border:1px solid var(--panel-line); border-radius:10px; padding:14px 16px;
+}
+.rec-left{ display:flex; align-items:center; gap:8px; font-size:12px; color:#9fb8ab; }
+.dot{ width:8px; height:8px; border-radius:50%; background:#4c6357; }
+.dot.live{ background:var(--ball-red); box-shadow:0 0 8px var(--ball-red); animation: blink 1s infinite; }
+@keyframes blink{ 50%{ opacity:0.35; } }
+button.rec-btn{
+  background: var(--ball-red); color:#fff; border:none; padding:9px 18px; border-radius:8px;
+  font-weight:700; font-size:13px; cursor:pointer; letter-spacing:0.5px;
+}
+button.rec-btn.on{ background:#333; }
+
+.footer-note{ text-align:center; font-size:11px; color:#6f8a7d; margin-top:18px; line-height:1.6; }
+
+.scorecard-card{
+  width:92vw; max-width:560px; max-height:82vh; overflow-y:auto;
+  border:2px solid var(--gold); border-radius:14px; padding:22px 24px;
+  background: linear-gradient(180deg,#12281f,#0a1a13);
+  animation: pop .25s ease; text-align:left;
+}
+.sc-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.sc-title{ font-family:'Teko'; font-size:28px; color:var(--gold); letter-spacing:0.5px; }
+.sc-close{ background:transparent; border:1px solid var(--panel-line); color:#dfe8e2; padding:6px 14px; border-radius:8px; font-size:12px; cursor:pointer; }
+.sc-close:hover{ border-color:var(--gold); color:var(--gold); }
+.sc-team-line{ font-size:13px; color:#9fb8ab; margin-bottom:14px; }
+.sc-section-title{ font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold); margin:14px 0 6px; }
+.sc-table-wrap{ overflow-x:auto; }
+.sc-table{ width:100%; border-collapse:collapse; font-size:12px; }
+.sc-table th{ text-align:left; color:#8fa89c; font-weight:600; padding:6px 8px; border-bottom:1px solid var(--panel-line); font-size:10px; letter-spacing:0.5px; text-transform:uppercase; }
+.sc-table td{ padding:7px 8px; border-bottom:1px solid rgba(212,167,44,0.08); font-family:'JetBrains Mono'; color:var(--floodlight); }
+.sc-table td:first-child{ font-family:'Inter'; font-weight:600; }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <h1>Cricket <span>Umpire AI</span></h1>
+      <div class="tag">Live Match Scorer</div>
+    </div>
+    <div class="tag" id="clock"></div>
+  </div>
+
+  <div class="camera-panel">
+    <video id="cameraFeed" autoplay playsinline muted></video>
+    <div class="camera-overlay">
+      <div class="cam-score">
+        <span id="camTeam"></span> <b id="camRuns">0</b>/<span id="camWkts">0</span>
+        <span class="cam-overs">(<span id="camOvers">0.0</span>)</span>
+      </div>
+      <div class="cam-batsman">
+        <span id="camBatName"></span>* <b id="camBatRuns">0</b> (<span id="camBatBalls">0</span>) &nbsp;SR <span id="camSR">0.0</span>
+      </div>
+    </div>
+    <div class="camera-placeholder" id="camPlaceholder">Camera is off</div>
+  </div>
+  <div class="cam-controls">
+    <button class="util-btn" id="camToggleBtn" onclick="toggleCamera()">Turn On Camera</button>
+    <button class="rec-btn" id="camRecBtn" onclick="toggleCamRecording()" disabled>Start Recording</button>
+  </div>
+
+  <div class="scoreboard">
+    <div class="team-row">
+      <input class="team-name-input" id="teamName" value="" placeholder="Team name" style="max-width:160px; font-size:26px; font-family:'Teko'; letter-spacing:1px; border:none;">
+      <div class="score-led"><span id="totalRuns">0</span>/<span id="totalWkts">0</span></div>
+    </div>
+    <div class="overs-line">Overs: <span id="oversText">0.0</span> / <span id="maxOvers" contenteditable="true" style="border-bottom:1px dotted var(--panel-line); cursor:text;" onblur="manualEditOvers()">20</span> &nbsp;·&nbsp; Wickets limit: <span id="maxWkts" contenteditable="true" style="border-bottom:1px dotted var(--panel-line); cursor:text;" onblur="manualEditWkts()">10</span> &nbsp;·&nbsp; Target: <span id="targetInput" contenteditable="true" style="border-bottom:1px dotted var(--panel-line); cursor:text;">0</span></div>
+    <button class="util-btn" onclick="endInnings()" style="margin-top:8px;">End Innings & Set Target</button>
+    <div class="crr-req">
+      <div class="stat-chip"><div class="val" id="crr">0.00</div><div class="lbl">Current RR</div></div>
+      <div class="stat-chip"><div class="val" id="rrr">0.00</div><div class="lbl">Required RR</div></div>
+      <div class="stat-chip"><div class="val" id="ballsLeft">120</div><div class="lbl">Balls Left</div></div>
+    </div>
+  </div>
+
+  <div class="players">
+    <div class="card">
+      <h3>Striker <span class="strike-badge">ON STRIKE</span></h3>
+      <input class="player-name-input" id="batsmanName" value="">
+      <div class="row-mini">
+        <div class="mini-stat"><input type="number" class="edit-num" id="bRunsInput" value="0" onchange="manualEditBat()"><div class="l">RUNS</div></div>
+        <div class="mini-stat"><input type="number" class="edit-num" id="bBallsInput" value="0" onchange="manualEditBat()"><div class="l">BALLS</div></div>
+        <div class="mini-stat"><div class="v" id="bSR">0.0</div><div class="l">STRIKE RATE</div></div>
+      </div>
+      <div class="row-mini" style="margin-top:6px;">
+        <div class="mini-stat"><div class="v" id="b4s">0</div><div class="l">FOURS</div></div>
+        <div class="mini-stat"><div class="v" id="b6s">0</div><div class="l">SIXES</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Non-Striker</h3>
+      <input class="player-name-input" id="nonStrikerName" value="">
+      <div class="row-mini">
+        <div class="mini-stat"><input type="number" class="edit-num" id="nsRunsInput" value="0" onchange="manualEditNonStriker()"><div class="l">RUNS</div></div>
+        <div class="mini-stat"><input type="number" class="edit-num" id="nsBallsInput" value="0" onchange="manualEditNonStriker()"><div class="l">BALLS</div></div>
+        <div class="mini-stat"><div class="v" id="nsSR">0.0</div><div class="l">STRIKE RATE</div></div>
+      </div>
+      <div class="row-mini" style="margin-top:6px;">
+        <div class="mini-stat"><div class="v" id="ns4s">0</div><div class="l">FOURS</div></div>
+        <div class="mini-stat"><div class="v" id="ns6s">0</div><div class="l">SIXES</div></div>
+      </div>
+      <button class="util-btn" style="margin-top:10px;width:100%;" onclick="swapStrike()">Swap Strike</button>
+    </div>
+
+    <div class="card">
+      <h3>Bowler</h3>
+      <input class="player-name-input" id="bowlerName" value="">
+      <div class="row-mini">
+        <div class="mini-stat"><div class="v" id="wOvers">0.0</div><div class="l">OVERS</div></div>
+        <div class="mini-stat"><div class="v" id="wRuns">0</div><div class="l">RUNS</div></div>
+        <div class="mini-stat"><div class="v" id="wEcon">0.00</div><div class="l">ECONOMY</div></div>
+      </div>
+      <div class="row-mini" style="margin-top:6px;">
+        <div class="mini-stat"><div class="v" id="wWkts">0</div><div class="l">WICKETS</div></div>
+      </div>
+      <label style="display:block; margin-top:8px; font-size:11px; color:#9fb8ab;">
+        <input type="checkbox" id="allowExtraOvers" style="vertical-align:middle;"> Allow bowler to bowl more than the usual over quota
+      </label>
+    </div>
+  </div>
+
+  <div class="controls">
+    <h3>Ball Outcome</h3>
+    <div class="run-grid">
+      <button class="run-btn" onclick="addRun(0)">0</button>
+      <button class="run-btn" onclick="addRun(1)">1</button>
+      <button class="run-btn" onclick="addRun(2)">2</button>
+      <button class="run-btn" onclick="addRun(3)">3</button>
+      <button class="run-btn four" onclick="addRun(4)">4</button>
+      <button class="run-btn six" onclick="addRun(6)">6</button>
+      <button class="run-btn" onclick="undoBall()">Undo</button>
+      <button class="run-btn" onclick="newOver()">New Over</button>
+      <button class="run-btn" onclick="showScorecard()" style="grid-column: span 4;">View Full Scorecard</button>
+    </div>
+    <div class="extras-row">
+      <button class="extra-btn" onclick="addExtra('Wide')">Wide (+1)</button>
+      <button class="extra-btn" onclick="addExtra('No Ball')">No Ball (+1)</button>
+      <button class="extra-btn" onclick="addExtra('Bye')">Bye (+1)</button>
+    </div>
+    <h3 style="margin-top:12px;">Umpire Decision</h3>
+    <div class="decision-row">
+      <button class="decision-btn" onclick="showReplay('OUT','Wicket falls')">Out</button>
+      <button class="decision-btn" onclick="showReplay('EDGE DETECTED','Caught behind review')">Edge</button>
+      <button class="decision-btn" onclick="showReplay('LBW — OUT','Umpire\\'s call: Umpiring input')">LBW</button>
+    </div>
+    <div class="util-row">
+      <button class="util-btn" onclick="resetMatch()">Reset Match</button>
+    </div>
+  </div>
+
+  <div class="rec-bar">
+    <div class="rec-left"><div class="dot" id="recDot"></div><span id="recLabel">Screen recording off</span></div>
+    <button class="rec-btn" id="recBtn" onclick="toggleRecording()">Start Recording</button>
+  </div>
+
+  <div class="footer-note">
+    Edge / LBW decisions here are entered by the umpire, not auto-detected by the camera —<br>
+    true ball-tracking requires multi-camera Hawk-Eye style hardware. Use screen recording to<br>
+    capture this scoreboard overlaid on your live footage.
+  </div>
+</div>
+
+<div class="replay-overlay" id="replayOverlay">
+  <div class="replay-card">
+    <div class="verdict" id="verdictText">OUT</div>
+    <div class="sub" id="verdictSub">Wicket falls</div>
+    <button onclick="closeReplay()">Confirm & Continue</button>
+  </div>
+</div>
+
+<div class="replay-overlay" id="scorecardOverlay">
+  <div class="scorecard-card">
+    <div class="sc-header">
+      <div class="sc-title">Full Scorecard</div>
+      <button class="sc-close" onclick="closeScorecard()">Close</button>
+    </div>
+    <div class="sc-team-line" id="scTeamLine">Team — 0/0 (0.0 overs)</div>
+
+    <div class="sc-section-title">Batting</div>
+    <div class="sc-table-wrap">
+      <table class="sc-table">
+        <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th><th>Status</th></tr></thead>
+        <tbody id="scBattingBody"></tbody>
+      </table>
+    </div>
+
+    <div class="sc-section-title">Bowling</div>
+    <div class="sc-table-wrap">
+      <table class="sc-table">
+        <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
+        <tbody id="scBowlingBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let state = {
+  totalRuns:0, totalWkts:0, balls:0, maxOvers:20, maxWkts:10,
+  bRuns:0, bBalls:0, b4s:0, b6s:0, bDots:0,
+  nsRuns:0, nsBalls:0, ns4s:0, ns6s:0, nsDots:0,
+  wRuns:0, wBalls:0, wWkts:0, wDots:0,
+  battingCard:[],
+  bowlingCard:[],
+  history:[]
+};
+
+function manualEditOvers(){
+  const v = parseInt(document.getElementById('maxOvers').textContent) || 20;
+  state.maxOvers = v;
+  render();
+}
+
+function manualEditWkts(){
+  const v = parseInt(document.getElementById('maxWkts').textContent) || 10;
+  state.maxWkts = v;
+  render();
+}
+
+function endInnings(){
+  const suggested = state.totalRuns + 1;
+  document.getElementById('targetInput').textContent = suggested;
+  alert("Innings ended at " + state.totalRuns + "/" + state.totalWkts + ". Target for next innings set to " + suggested + ". You can edit the target manually. Now reset batting/bowling for the new innings when ready.");
+  render();
+}
+
+function fmtOvers(balls){
+  return Math.floor(balls/6) + "." + (balls%6);
+}
+
+function render(){
+  document.getElementById('totalRuns').textContent = state.totalRuns;
+  document.getElementById('totalWkts').textContent = state.totalWkts;
+  document.getElementById('oversText').textContent = fmtOvers(state.balls);
+  document.getElementById('maxOvers').textContent = state.maxOvers;
+  document.getElementById('maxWkts').textContent = state.maxWkts;
+
+  const ballsLeft = state.maxOvers*6 - state.balls;
+  document.getElementById('ballsLeft').textContent = Math.max(ballsLeft,0);
+
+  if(state.totalWkts >= state.maxWkts || state.balls >= state.maxOvers*6){
+    document.getElementById('ballsLeft').style.color = 'var(--gold)';
+  } else {
+    document.getElementById('ballsLeft').style.color = '';
+  }
+
+  const oversFrac = state.balls/6;
+  const crr = oversFrac>0 ? (state.totalRuns/oversFrac) : 0;
+  document.getElementById('crr').textContent = crr.toFixed(2);
+
+  const target = parseInt(document.getElementById('targetInput').textContent) || 0;
+  const runsNeeded = target - state.totalRuns;
+  const oversLeft = ballsLeft/6;
+  const rrr = (runsNeeded>0 && oversLeft>0) ? (runsNeeded/oversLeft) : 0;
+  document.getElementById('rrr').textContent = rrr.toFixed(2);
+
+  document.getElementById('bRunsInput').value = state.bRuns;
+  document.getElementById('bBallsInput').value = state.bBalls;
+  const sr = state.bBalls>0 ? (state.bRuns/state.bBalls*100) : 0;
+  document.getElementById('bSR').textContent = sr.toFixed(1);
+  document.getElementById('b4s').textContent = state.b4s;
+  document.getElementById('b6s').textContent = state.b6s;
+
+  document.getElementById('nsRunsInput').value = state.nsRuns;
+  document.getElementById('nsBallsInput').value = state.nsBalls;
+  const nsSr = state.nsBalls>0 ? (state.nsRuns/state.nsBalls*100) : 0;
+  document.getElementById('nsSR').textContent = nsSr.toFixed(1);
+  document.getElementById('ns4s').textContent = state.ns4s;
+  document.getElementById('ns6s').textContent = state.ns6s;
+
+  document.getElementById('wOvers').textContent = fmtOvers(state.wBalls);
+  document.getElementById('wRuns').textContent = state.wRuns;
+  const econ = state.wBalls>0 ? (state.wRuns/(state.wBalls/6)) : 0;
+  document.getElementById('wEcon').textContent = econ.toFixed(2);
+  document.getElementById('wWkts').textContent = state.wWkts;
+  syncCamOverlay();
+}
+
+function manualEditBat(){
+  const r = parseInt(document.getElementById('bRunsInput').value) || 0;
+  const b = parseInt(document.getElementById('bBallsInput').value) || 0;
+  const diffRuns = r - state.bRuns;
+  state.totalRuns += diffRuns;
+  state.wRuns += diffRuns;
+  state.bRuns = r;
+  const diffBalls = b - state.bBalls;
+  state.balls += diffBalls;
+  state.wBalls += diffBalls;
+  state.bBalls = b;
+  render();
+}
+
+function manualEditNonStriker(){
+  const r = parseInt(document.getElementById('nsRunsInput').value) || 0;
+  const b = parseInt(document.getElementById('nsBallsInput').value) || 0;
+  const diffRuns = r - state.nsRuns;
+  state.totalRuns += diffRuns;
+  state.nsRuns = r;
+  const diffBalls = b - state.nsBalls;
+  state.nsBalls = b;
+  render();
+}
+
+function swapStrikeCore(){
+  const nameA = document.getElementById('batsmanName').value;
+  const nameB = document.getElementById('nonStrikerName').value;
+  document.getElementById('batsmanName').value = nameB;
+  document.getElementById('nonStrikerName').value = nameA;
+  [state.bRuns, state.nsRuns] = [state.nsRuns, state.bRuns];
+  [state.bBalls, state.nsBalls] = [state.nsBalls, state.bBalls];
+  [state.b4s, state.ns4s] = [state.ns4s, state.b4s];
+  [state.b6s, state.ns6s] = [state.ns6s, state.b6s];
+  render();
+}
+
+function swapStrike(){
+  pushHistory();
+  swapStrikeCore();
+}
+
+function snapshot(){
+  state.history.push(JSON.parse(JSON.stringify(state.history ? {...state, history:undefined} : state)));
+}
+
+function pushHistory(){
+  const copy = JSON.parse(JSON.stringify(state));
+  copy.history = [];
+  state.history.push(copy);
+  if(state.history.length>50) state.history.shift();
+}
+
+function addRun(r){
+  pushHistory();
+  state.totalRuns += r;
+  state.balls += 1;
+  state.bRuns += r;
+  state.bBalls += 1;
+  state.wRuns += r;
+  state.wBalls += 1;
+  if(r===4) state.b4s += 1;
+  if(r===6) state.b6s += 1;
+  if(r===0){ state.bDots += 1; state.wDots += 1; }
+  render();
+  if(r % 2 === 1) swapStrikeCore();
+}
+
+function addExtra(type){
+  pushHistory();
+  state.totalRuns += 1;
+  state.wRuns += 1;
+  render();
+}
+
+function undoBall(){
+  const prev = state.history.pop();
+  if(prev){
+    prev.history = state.history;
+    state = prev;
+    render();
+  }
+}
+
+function archiveBowler(){
+  const name = document.getElementById('bowlerName').value || "Bowler";
+  state.bowlingCard.push({
+    name: name,
+    overs: fmtOvers(state.wBalls),
+    runs: state.wRuns,
+    wickets: state.wWkts,
+    dots: state.wDots,
+    econ: state.wBalls>0 ? (state.wRuns/(state.wBalls/6)).toFixed(2) : "0.00"
+  });
+}
+
+function newOver(){
+  pushHistory();
+  const rem = state.balls % 6;
+  if(rem !== 0) state.balls += (6-rem);
+  swapStrikeCore();
+  render();
+
+  const allowExtra = document.getElementById('allowExtraOvers').checked;
+  const bowlerOverQuota = Math.max(1, Math.ceil(state.maxOvers/5));
+  const promptMsg = allowExtra
+    ? "Over complete. Enter bowler name for the next over (no over limit):"
+    : "Over complete. Enter bowler name for the next over (usual limit: " + bowlerOverQuota + " overs/bowler):";
+  const newBowler = prompt(promptMsg, document.getElementById('bowlerName').value);
+  if(newBowler && newBowler.trim() !== document.getElementById('bowlerName').value){
+    archiveBowler();
+    document.getElementById('bowlerName').value = newBowler.trim();
+    state.wRuns = 0;
+    state.wBalls = 0;
+    state.wWkts = 0;
+    state.wDots = 0;
+    render();
+  }
+}
+
+function resetMatch(){
+  if(!confirm("Reset the whole match?")) return;
+  state = {
+    totalRuns:0, totalWkts:0, balls:0, maxOvers:20,
+    bRuns:0, bBalls:0, b4s:0, b6s:0,
+    nsRuns:0, nsBalls:0, ns4s:0, ns6s:0,
+    wRuns:0, wBalls:0, wWkts:0,
+    history:[]
+  };
+  render();
+}
+
+function showReplay(verdict, sub){
+  document.getElementById('verdictText').textContent = verdict;
+  document.getElementById('verdictSub').textContent = sub;
+  document.getElementById('replayOverlay').classList.add('show');
+}
+function archiveBatsman(status){
+  const name = document.getElementById('batsmanName').value || "Batsman";
+  state.battingCard.push({
+    name: name,
+    runs: state.bRuns,
+    balls: state.bBalls,
+    fours: state.b4s,
+    sixes: state.b6s,
+    dots: state.bDots,
+    sr: state.bBalls>0 ? (state.bRuns/state.bBalls*100).toFixed(1) : "0.0",
+    status: status
+  });
+}
+
+function closeReplay(){
+  const wasOut = document.getElementById('verdictText').textContent.includes('OUT');
+  if(wasOut){
+    pushHistory();
+    state.totalWkts += 1;
+    state.wWkts += 1;
+    archiveBatsman('Out');
+    render();
+  }
+  document.getElementById('replayOverlay').classList.remove('show');
+  if(wasOut){
+    const newBat = prompt("Wicket! Enter the new batsman's name:", "");
+    if(newBat && newBat.trim()){
+      document.getElementById('batsmanName').value = newBat.trim();
+    }
+    state.bRuns = 0;
+    state.bBalls = 0;
+    state.b4s = 0;
+    state.b6s = 0;
+    state.bDots = 0;
+    render();
+  }
+}
+
+
+function showScorecard(){
+  // include current in-progress batter/bowler as a live row too
+  const rows = [...state.battingCard];
+  const curName = document.getElementById('batsmanName').value || "Batter";
+  rows.push({
+    name: curName, runs: state.bRuns, balls: state.bBalls,
+    fours: state.b4s, sixes: state.b6s,
+    sr: state.bBalls>0 ? (state.bRuns/state.bBalls*100).toFixed(1) : "0.0",
+    status: "Batting*"
+  });
+  const nsName = document.getElementById('nonStrikerName').value;
+  if(nsName){
+    rows.push({
+      name: nsName, runs: state.nsRuns, balls: state.nsBalls,
+      fours: state.ns4s, sixes: state.ns6s,
+      sr: state.nsBalls>0 ? (state.nsRuns/state.nsBalls*100).toFixed(1) : "0.0",
+      status: "Not Out"
+    });
+  }
+
+  const battingBody = document.getElementById('scBattingBody');
+  battingBody.innerHTML = rows.map(p => `
+    <tr>
+      <td>${p.name}</td><td>${p.runs}</td><td>${p.balls}</td>
+      <td>${p.fours}</td><td>${p.sixes}</td><td>${p.sr}</td><td>${p.status}</td>
+    </tr>`).join('');
+
+  const bowlRows = [...state.bowlingCard];
+  const curBowler = document.getElementById('bowlerName').value || "Bowler";
+  bowlRows.push({
+    name: curBowler, overs: fmtOvers(state.wBalls), runs: state.wRuns,
+    wickets: state.wWkts,
+    econ: state.wBalls>0 ? (state.wRuns/(state.wBalls/6)).toFixed(2) : "0.00"
+  });
+  const bowlingBody = document.getElementById('scBowlingBody');
+  bowlingBody.innerHTML = bowlRows.map(b => `
+    <tr>
+      <td>${b.name}</td><td>${b.overs}</td><td>${b.runs}</td><td>${b.wickets}</td><td>${b.econ}</td>
+    </tr>`).join('');
+
+  const teamName = document.getElementById('teamName').value || "Team";
+  document.getElementById('scTeamLine').textContent =
+    `${teamName} — ${state.totalRuns}/${state.totalWkts} (${fmtOvers(state.balls)} overs)`;
+
+  document.getElementById('scorecardOverlay').classList.add('show');
+}
+
+function closeScorecard(){
+  document.getElementById('scorecardOverlay').classList.remove('show');
+}
+
+document.getElementById('targetInput').addEventListener('input', render);
+
+// Live camera preview + overlay
+let camStream = null, camActive = false;
+async function toggleCamera(){
+  const btn = document.getElementById('camToggleBtn');
+  const video = document.getElementById('cameraFeed');
+  const placeholder = document.getElementById('camPlaceholder');
+  const recBtn = document.getElementById('camRecBtn');
+  if(!camActive){
+    try{
+      camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:true});
+      video.srcObject = camStream;
+      placeholder.classList.add('hide');
+      btn.textContent = 'Turn Off Camera';
+      recBtn.disabled = false;
+      camActive = true;
+    }catch(err){
+      alert('Camera permission was blocked or is not available in this browser/view. Please allow camera access and try again.');
+    }
+  } else {
+    if(isCamRecording) toggleCamRecording();
+    camStream.getTracks().forEach(t=>t.stop());
+    video.srcObject = null;
+    placeholder.classList.remove('hide');
+    btn.textContent = 'Turn On Camera';
+    recBtn.disabled = true;
+    camActive = false;
+  }
+}
+
+let camRecorder, camChunks = [], isCamRecording = false;
+function toggleCamRecording(){
+  const btn = document.getElementById('camRecBtn');
+  if(!camActive) return;
+  if(!isCamRecording){
+    camChunks = [];
+    camRecorder = new MediaRecorder(camStream);
+    camRecorder.ondataavailable = e => { if(e.data.size>0) camChunks.push(e.data); };
+    camRecorder.onstop = () => {
+      const blob = new Blob(camChunks, {type:'video/webm'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'cricket_camera_recording.webm';
+      a.click();
+    };
+    camRecorder.start();
+    isCamRecording = true;
+    btn.textContent = 'Stop Recording';
+    btn.classList.add('on');
+  } else {
+    camRecorder.stop();
+    isCamRecording = false;
+    btn.textContent = 'Start Recording';
+    btn.classList.remove('on');
+  }
+}
+
+function syncCamOverlay(){
+  document.getElementById('camTeam').textContent = document.getElementById('teamName').value;
+  document.getElementById('camRuns').textContent = state.totalRuns;
+  document.getElementById('camWkts').textContent = state.totalWkts;
+  document.getElementById('camOvers').textContent = fmtOvers(state.balls);
+  document.getElementById('camBatName').textContent = document.getElementById('batsmanName').value;
+  document.getElementById('camBatRuns').textContent = state.bRuns;
+  document.getElementById('camBatBalls').textContent = state.bBalls;
+  const sr = state.bBalls>0 ? (state.bRuns/state.bBalls*100) : 0;
+  document.getElementById('camSR').textContent = sr.toFixed(1);
+}
+
+// Screen recording
+let mediaRecorder, recordedChunks = [], isRecording = false;
+async function toggleRecording(){
+  const btn = document.getElementById('recBtn');
+  const dot = document.getElementById('recDot');
+  const label = document.getElementById('recLabel');
+  if(!isRecording){
+    try{
+      const stream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true});
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = e => { if(e.data.size>0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, {type:'video/webm'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'cricket_match_recording.webm';
+        a.click();
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      btn.textContent = 'Stop Recording';
+      btn.classList.add('on');
+      dot.classList.add('live');
+      label.textContent = 'Recording live';
+      stream.getVideoTracks()[0].onended = () => { if(isRecording) toggleRecording(); };
+    }catch(err){
+      alert('Screen recording needs permission, or is not supported in this browser/view.');
+    }
+  } else {
+    mediaRecorder.stop();
+    isRecording = false;
+    btn.textContent = 'Start Recording';
+    btn.classList.remove('on');
+    dot.classList.remove('live');
+    label.textContent = 'Screen recording off';
+  }
+}
+
+function tickClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString();
+}
+setInterval(tickClock, 1000);
+tickClock();
+render();
+</script>
+</body>
+</html>
